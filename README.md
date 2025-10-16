@@ -159,44 +159,121 @@ add_action('rest_api_init', function() {
         return $value;
     });
 });
-```
 
-#### ה. רישום טקסונומיות (אם עדיין לא קיימות)
+## ה. קוד PHP להדבקה (ללא backticks!)
 
 ```php
+<?php
 /**
- * רישום טקסונומיית כיתות
+ * 1. יצירת JWT אוטומטית למשתמשים מחוברים
+ */
+add_action('init', function() {
+    if (!is_user_logged_in()) {
+        return;
+    }
+    
+    if (isset($_COOKIE['wp_jwt_token'])) {
+        return;
+    }
+    
+    $user = wp_get_current_user();
+    $issuedAt = time();
+    $expire = $issuedAt + (7 * DAY_IN_SECONDS);
+    
+    $token = array(
+        'iss' => get_bloginfo('url'),
+        'iat' => $issuedAt,
+        'exp' => $expire,
+        'data' => array(
+            'user' => array(
+                'id' => $user->ID
+            )
+        )
+    );
+    
+    try {
+        $jwt = Firebase\JWT\JWT::encode($token, JWT_AUTH_SECRET_KEY, 'HS256');
+        
+        setcookie('wp_jwt_token', $jwt, array(
+            'expires' => $expire,
+            'path' => '/',
+            'domain' => '.openstuff.co.il',
+            'secure' => true,
+            'httponly' => false,
+            'samesite' => 'None'
+        ));
+    } catch (Exception $e) {
+        error_log('JWT Creation Error: ' . $e->getMessage());
+    }
+});
+
+/**
+ * 2. הפעלת REST API לטקסונומיות
+ */
+add_action('rest_api_init', function() {
+    register_rest_field('post', 'classes', array(
+        'get_callback' => function($post) {
+            return wp_get_post_terms($post['id'], 'classes', array('fields' => 'ids'));
+        },
+        'update_callback' => function($value, $post) {
+            if (!is_array($value)) {
+                $value = array($value);
+            }
+            wp_set_post_terms($post->ID, $value, 'classes');
+        }
+    ));
+    
+    register_rest_field('post', 'subjects', array(
+        'get_callback' => function($post) {
+            return wp_get_post_terms($post['id'], 'subjects', array('fields' => 'ids'));
+        },
+        'update_callback' => function($value, $post) {
+            if (!is_array($value)) {
+                $value = array($value);
+            }
+            wp_set_post_terms($post->ID, $value, 'subjects');
+        }
+    ));
+});
+
+/**
+ * 3. CORS headers
+ */
+add_action('rest_api_init', function() {
+    remove_filter('rest_pre_serve_request', 'rest_send_cors_headers');
+    add_filter('rest_pre_serve_request', function($value) {
+        header('Access-Control-Allow-Origin: *');
+        header('Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS');
+        header('Access-Control-Allow-Credentials: true');
+        header('Access-Control-Allow-Headers: Authorization, Content-Type');
+        return $value;
+    });
+});
+
+/**
+ * 4. רישום טקסונומיות
  */
 function register_classes_taxonomy() {
-    register_taxonomy('classes', 'post', [
-        'labels' => [
-            'name' => 'כיתות',
-            'singular_name' => 'כיתה',
-        ],
+    register_taxonomy('classes', 'post', array(
+        'labels' => array('name' => 'כיתות', 'singular_name' => 'כיתה'),
         'hierarchical' => false,
         'public' => true,
         'show_ui' => true,
         'show_in_rest' => true,
         'rest_base' => 'classes'
-    ]);
+    ));
 }
 add_action('init', 'register_classes_taxonomy');
 
-/**
- * רישום טקסונומיית תחומי דעת
- */
 function register_subjects_taxonomy() {
-    register_taxonomy('subjects', 'post', [
-        'labels' => [
-            'name' => 'תחומי דעת',
-            'singular_name' => 'תחום דעת',
-        ],
+    register_taxonomy('subjects', 'post', array(
+        'labels' => array('name' => 'תחומי דעת', 'singular_name' => 'תחום דעת'),
         'hierarchical' => false,
         'public' => true,
         'show_ui' => true,
         'show_in_rest' => true,
         'rest_base' => 'subjects'
-    ]);
+    ));
 }
 add_action('init', 'register_subjects_taxonomy');
 ```

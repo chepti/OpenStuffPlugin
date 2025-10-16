@@ -1,6 +1,6 @@
 {
   "name": "openstuff-chrome-extension",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "תוסף Chrome לשמירה מהירה של תוכן חינוכי ב-WordPress - חומר פתוח",
   "main": "popup.js",
   "scripts": {
