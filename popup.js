@@ -3,7 +3,7 @@ const SITE_URL = 'https://openstuff.co.il';
 const API_BASE = `${SITE_URL}/wp-json/wp/v2`;
 const MAX_DRAFTS = 10;
 const MAX_GROUPS = 10;
-const MIN_DESCRIPTION_LENGTH = 120;
+const MIN_DESCRIPTION_LENGTH = 40;
 
 // רשימת כיתות
 const CLASSES = ['א','ב','ג','ד','ה','ו','ז','ח','ט','י','יא','יב','מורים','גנים'];
@@ -63,6 +63,15 @@ document.addEventListener('DOMContentLoaded', initPopup);
  */
 async function initPopup() {
     try {
+        // ניקוי התג בעת פתיחת החלון
+        await chrome.action.setBadgeText({ text: '' });
+
+        // Populate checkboxes before other actions
+        populateCheckboxes();
+
+        // --- טעינת מצב שמור ---
+        await loadSavedState();
+
         // קבלת הכרטיסייה הנוכחית
         const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
         currentTab = tab;
@@ -131,6 +140,9 @@ async function checkAuthentication() {
         // עדכון סטטוס בממשק
         document.getElementById('statusText').textContent = `מחובר כ-${currentUser.name}`;
         
+        // עדכון ממשק לפי הרשאות משתמש
+        updateUiForUserRole();
+        
     } catch (error) {
         handleAuthError(error);
     }
@@ -167,6 +179,39 @@ function handleAuthError(error) {
 }
 
 /**
+ * יצירת תיבות סימון עבור כיתות ותחומי דעת
+ */
+function populateCheckboxes() {
+    const classContainer = document.getElementById('classCheckboxes');
+    const subjectContainer = document.getElementById('subjectCheckboxes');
+
+    CLASSES.forEach(className => {
+        const label = document.createElement('label');
+        label.className = 'checkbox-container-item';
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.name = 'class';
+        checkbox.value = className;
+        label.appendChild(checkbox);
+        label.appendChild(document.createTextNode(` ${className}`));
+        classContainer.appendChild(label);
+    });
+
+    SUBJECTS.forEach(subjectName => {
+        const label = document.createElement('label');
+        label.className = 'checkbox-container-item';
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.name = 'subject';
+        checkbox.value = subjectName;
+        label.appendChild(checkbox);
+        label.appendChild(document.createTextNode(` ${subjectName}`));
+        subjectContainer.appendChild(label);
+    });
+}
+
+
+/**
  * זיהוי פלטפורמה לפי URL
  */
 function detectPlatform(url) {
@@ -185,25 +230,35 @@ async function loadSavedGroups() {
     const result = await chrome.storage.sync.get(['learningGroups']);
     savedGroups = result.learningGroups || [];
     
+    const container = document.getElementById('groupChipsContainer');
+    container.innerHTML = ''; // ניקוי קבוצות קיימות
+
     if (savedGroups.length > 0) {
-        // מיון לפי שימוש אחרון
         savedGroups.sort((a, b) => b.lastUsed - a.lastUsed);
         
-        // הצגת dropdown של קבוצות שמורות
-        const select = document.getElementById('savedGroupSelect');
-        select.innerHTML = '<option value="">בחר קבוצה שמורה...</option>';
-        
         savedGroups.forEach(group => {
-            const option = document.createElement('option');
-            option.value = group.id;
-            const lastUsedText = group.useCount > 1 ? ` (${group.useCount} פעמים)` : '';
-            option.textContent = `${group.className} - ${group.subjectName}${lastUsedText}`;
-            if (group.id === savedGroups[0].id) {
-                option.textContent += ' ✓';
-                option.selected = true;
-            }
-            select.appendChild(option);
+            const chip = document.createElement('div');
+            chip.className = 'chip';
+            chip.dataset.groupId = group.id;
+            
+            const groupName = document.createElement('span');
+            groupName.textContent = `${group.className} - ${group.subjectName}`;
+            
+            const deleteBtn = document.createElement('button');
+            deleteBtn.className = 'chip-delete';
+            deleteBtn.innerHTML = '&times;';
+            deleteBtn.title = 'מחק קבוצה';
+            
+            chip.appendChild(deleteBtn);
+            chip.appendChild(groupName);
+            container.appendChild(chip);
         });
+
+        // בחירת הקבוצה הראשונה (האחרונה שהייתה בשימוש) כברירת מחדל
+        const firstChip = container.querySelector('.chip');
+        if (firstChip) {
+            selectGroupChip(firstChip);
+        }
         
         document.getElementById('savedGroupsContainer').style.display = 'block';
         document.getElementById('newGroupContainer').style.display = 'none';
@@ -212,6 +267,66 @@ async function loadSavedGroups() {
         document.getElementById('newGroupContainer').style.display = 'block';
     }
 }
+
+/**
+ *  מטפל בלחיצה על צ'יפ (כולל כפתור מחיקה)
+ */
+function handleChipClick(e) {
+    const chip = e.target.closest('.chip');
+    if (!chip) return;
+
+    // בדיקה אם לחצו על כפתור המחיקה
+    if (e.target.classList.contains('chip-delete')) {
+        e.stopPropagation(); // מניעת בחירת הצ'יפ בעת מחיקה
+        deleteGroup(chip.dataset.groupId);
+    } else {
+        selectGroupChip(chip);
+    }
+}
+
+/**
+ * בחירת צ'יפ של קבוצה
+ */
+function selectGroupChip(chipToSelect) {
+    // הסרת 'active' מכל הצ'יפים
+    document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+    
+    // הוספת 'active' לצ'יפ הנבחר
+    chipToSelect.classList.add('active');
+    
+    // מילוי שדות הטופס
+    const groupId = chipToSelect.dataset.groupId;
+    const group = savedGroups.find(g => g.id === groupId);
+    if (group) {
+        // איפוס כל תיבות הסימון
+        document.querySelectorAll('#classCheckboxes input, #subjectCheckboxes input').forEach(cb => cb.checked = false);
+        
+        // סימון התיבות לפי הקבוצה
+        group.classSlugs.forEach(slug => {
+            const checkbox = document.querySelector(`#classCheckboxes input[value="${slug}"]`);
+            if (checkbox) checkbox.checked = true;
+        });
+        group.subjectSlugs.forEach(slug => {
+            const checkbox = document.querySelector(`#subjectCheckboxes input[value="${slug}"]`);
+            if (checkbox) checkbox.checked = true;
+        });
+    }
+}
+
+/**
+ * מחיקת קבוצה
+ */
+async function deleteGroup(groupId) {
+    // סינון הקבוצה מהמערך
+    savedGroups = savedGroups.filter(g => g.id !== groupId);
+    
+    // שמירה ב-storage
+    await chrome.storage.sync.set({ learningGroups: savedGroups });
+    
+    // טעינה מחדש של הממשק
+    await loadSavedGroups();
+}
+
 
 /**
  * סנכרון מונה פוסטים פרטיים מהשרת
@@ -253,20 +368,29 @@ function updateDraftCounter() {
     const counterDiv = document.getElementById('draftCounter');
     const countSpan = document.getElementById('draftCount');
     const draftBtn = document.getElementById('saveDraftBtn');
+    const manageLink = document.getElementById('manageDraftsLink');
     
-    countSpan.textContent = remaining;
+    countSpan.textContent = Math.max(0, remaining);
+    
+    // הגדרת הקישור לניהול טיוטות
+    const draftsAdminUrl = `${SITE_URL}/wp-admin/edit.php?post_status=draft&post_type=post`;
+    manageLink.href = draftsAdminUrl;
+    manageLink.target = '_blank';
     
     if (remaining <= 0) {
         counterDiv.classList.add('limit');
         draftBtn.disabled = true;
         draftBtn.title = 'הגעת למגבלת 10 פוסטים פרטיים. פרסם כמה מהם כדי להמשיך ✨';
+        manageLink.style.display = 'block'; // הצג קישור
     } else if (remaining <= 3) {
         counterDiv.classList.add('warning');
         counterDiv.classList.remove('limit');
         draftBtn.disabled = false;
+        manageLink.style.display = 'none'; // הסתר קישור
     } else {
         counterDiv.classList.remove('warning', 'limit');
         draftBtn.disabled = false;
+        manageLink.style.display = 'none'; // הסתר קישור
     }
 }
 
@@ -274,8 +398,8 @@ function updateDraftCounter() {
  * הוספת event listeners לאלמנטים
  */
 function attachEventListeners() {
-    // בחירת קבוצה שמורה
-    document.getElementById('savedGroupSelect').addEventListener('change', onSavedGroupChange);
+    // בחירת קבוצה שמורה - הוחלף בלחיצה על צ'יפים
+    document.getElementById('groupChipsContainer').addEventListener('click', handleChipClick);
     
     // הוספת קבוצה חדשה
     document.getElementById('addNewGroupBtn').addEventListener('click', showNewGroupForm);
@@ -284,7 +408,7 @@ function attachEventListeners() {
     document.getElementById('descriptionInput').addEventListener('input', updateCharCounter);
     
     // כפתורי תמונה
-    document.getElementById('captureScreenBtn').addEventListener('click', captureScreenArea);
+    document.getElementById('prepareCaptureBtn').addEventListener('click', prepareForCapture);
     document.getElementById('uploadFileBtn').addEventListener('click', () => {
         document.getElementById('fileInput').click();
     });
@@ -299,6 +423,8 @@ function attachEventListeners() {
 /**
  * בחירת קבוצה שמורה
  */
+// פונקציה זו הוחלפה ב-handleChipClick ו-selectGroupChip
+/*
 function onSavedGroupChange(e) {
     const groupId = e.target.value;
     if (groupId) {
@@ -310,6 +436,7 @@ function onSavedGroupChange(e) {
         }
     }
 }
+*/
 
 /**
  * הצגת טופס קבוצה חדשה
@@ -342,30 +469,33 @@ function updateCharCounter() {
 }
 
 /**
- * צילום מסך עם בחירת איזור
+ * הכנה לצילום מסך - שמירת מצב וסגירת החלון
  */
-async function captureScreenArea() {
+async function prepareForCapture() {
     try {
-        showStatus('מוכן לצילום - בחר איזור במסך...', 'loading');
-        
-        // שליחת בקשה ל-background script
-        const response = await chrome.runtime.sendMessage({
-            action: 'captureArea',
+        // 1. שמירת נתוני הטופס
+        const formData = collectFormData(true); // true = מצב שמירה זמנית
+        await chrome.storage.local.set({ savedFormData: formData });
+
+        // 2. שליחת הודעה ל-background script להתחיל צילום
+        chrome.runtime.sendMessage({
+            action: 'initiateCapture',
             tabId: currentTab.id
         });
-        
-        if (response.success) {
-            selectedImage = response.dataUrl;
-            showImagePreview(response.dataUrl);
-            hideStatus();
-        } else {
-            throw new Error(response.error || 'שגיאה בצילום מסך');
-        }
+
+        // 3. סגירת החלון הקופץ
+        window.close();
+
     } catch (error) {
-        console.error('שגיאה בצילום מסך:', error);
-        showStatus('שגיאה בצילום מסך: ' + error.message, 'error');
+        console.error('שגיאה בהכנה לצילום:', error);
+        showStatus('שגיאה בהכנה לצילום. נסה שוב.', 'error');
     }
 }
+
+/**
+ * צילום מסך עם בחירת איזור - מופעל כעת מ-background
+ */
+// הפונקציה captureScreenArea הוסרה מכאן ותנוהל על ידי background.js
 
 /**
  * טיפול בהעלאת קובץ תמונה
@@ -455,13 +585,12 @@ function validateForm() {
         hideFieldError('descriptionError');
     }
     
-    // בדיקת בחירת קבוצה
-    const savedGroupId = document.getElementById('savedGroupSelect').value;
-    const classValue = document.getElementById('classSelect').value;
-    const subjectValue = document.getElementById('subjectSelect').value;
+    // בדיקת בחירת קבוצה (לפחות אחת מכל סוג)
+    const selectedClasses = Array.from(document.querySelectorAll('#classCheckboxes input:checked')).map(cb => cb.value);
+    const selectedSubjects = Array.from(document.querySelectorAll('#subjectCheckboxes input:checked')).map(cb => cb.value);
     
-    if (!savedGroupId && (!classValue || !subjectValue)) {
-        showStatus('יש לבחור כיתה ותחום דעת', 'error');
+    if (selectedClasses.length === 0 || selectedSubjects.length === 0) {
+        showStatus('יש לבחור לפחות כיתה אחת ותחום דעת אחד', 'error');
         isValid = false;
     }
     
@@ -534,9 +663,7 @@ async function savePost(status) {
         
         // עדכון מונה
         if (status === 'draft') {
-            draftCount++;
-            await chrome.storage.local.set({ draftCount });
-            updateDraftCounter();
+            await syncDraftCount(); // סנכרון מחדש עם השרת
         }
         
         // הצגת הצלחה
@@ -560,19 +687,14 @@ async function savePost(status) {
 /**
  * איסוף נתונים מהטופס
  */
-function collectFormData() {
-    const savedGroupId = document.getElementById('savedGroupSelect').value;
-    let classValue, subjectValue;
+function collectFormData(isTemporarySave = false) {
+    const activeChip = document.querySelector('.chip.active');
+    const savedGroupId = activeChip ? activeChip.dataset.groupId : null;
     
-    if (savedGroupId) {
-        const group = savedGroups.find(g => g.id === savedGroupId);
-        classValue = group.classSlug;
-        subjectValue = group.subjectSlug;
-    } else {
-        classValue = document.getElementById('classSelect').value;
-        subjectValue = document.getElementById('subjectSelect').value;
-    }
-    
+    // איסוף ערכים מתיבות הסימון
+    const classValues = Array.from(document.querySelectorAll('#classCheckboxes input:checked')).map(cb => cb.value);
+    const subjectValues = Array.from(document.querySelectorAll('#subjectCheckboxes input:checked')).map(cb => cb.value);
+
     return {
         title: document.getElementById('titleInput').value.trim(),
         description: document.getElementById('descriptionInput').value.trim(),
@@ -580,9 +702,10 @@ function collectFormData() {
         sourceUrl: document.getElementById('sourceUrlInput').value.trim(),
         platform: document.getElementById('platformInput').value.trim(),
         credits: document.getElementById('creditsInput').value.trim(),
-        classValue,
-        subjectValue,
-        saveAsGroup: document.getElementById('saveAsGroupCheckbox').checked
+        classValues, // מערך של כיתות
+        subjectValues, // מערך של תחומי דעת
+        saveAsGroup: document.getElementById('saveAsGroupCheckbox').checked,
+        savedGroupId: isTemporarySave ? savedGroupId : undefined
     };
 }
 
@@ -625,29 +748,44 @@ async function uploadImage(dataUrl) {
  */
 async function createPost(formData, status, featuredMediaId) {
     try {
+        // קביעת סטטוס הפוסט הסופי לפי הרשאות
+        let finalStatus = status;
+        if (status === 'publish') {
+            const userRoles = currentUser.roles || [];
+            // אם למשתמש אין הרשאת עורך או מנהל, שנה ל'ממתין'
+            if (!userRoles.includes('administrator') && !userRoles.includes('editor')) {
+                finalStatus = 'pending';
+            }
+        }
+        
         // המרת תגיות למערך
         const tagsArray = formData.tags 
             ? formData.tags.split(',').map(t => t.trim()).filter(t => t)
             : [];
         
-        // חיפוש/יצירת term IDs לכיתה ותחום דעת
-        const classTermId = await getOrCreateTerm('classes', formData.classValue);
-        const subjectTermId = await getOrCreateTerm('subjects', formData.subjectValue);
+        // חיפוש קיים/יצירת term IDs עם ה-slugs הנכונים (יחיד)
+        const classTermIds = await Promise.all(
+            formData.classValues.map(name => getOrCreateTerm('classes', name))
+        );
+        const subjectTermIds = await Promise.all(
+            formData.subjectValues.map(name => getOrCreateTerm('subjects', name))
+        );
         
-        // בניית אובייקט הפוסט
+        // בניית אובייקט הפוסט עם ה-slugs הנכונים (יחיד)
         const postData = {
             title: formData.title,
             content: formData.description,
-            status: status,
-            classes: [classTermId],
-            subjects: [subjectTermId],
+            status: finalStatus,
+            categories: [5], // ID for "פעילות" category
+            classes: classTermIds,
+            subjects: subjectTermIds,
             acf: {
                 post_intro: formData.description.substring(0, 200),
                 post_link: formData.sourceUrl,
                 post_platform: formData.platform,
                 post_credit: formData.credits,
-                post_rating: '',
-                post_file: ''
+                post_rating: null,
+                post_file: null
             }
         };
         
@@ -674,7 +812,8 @@ async function createPost(formData, status, featuredMediaId) {
         
         if (!response.ok) {
             const errorData = await response.json();
-            throw new Error(errorData.message || 'שגיאה ביצירת פוסט');
+            console.error('ACF Error details:', JSON.stringify(errorData, null, 2));
+            throw new Error(errorData.message || 'שגיאה ביצירת פוסט. בדוק את ה-console לפרטים.');
         }
         
         const post = await response.json();
@@ -687,28 +826,34 @@ async function createPost(formData, status, featuredMediaId) {
 }
 
 /**
- * קבלת או יצירת term (לטקסונומיות)
+ * קבלת או יצירת term (לטקסונומיות) - שימוש בשליפת רשימה מלאה (הכי אמין)
  */
 async function getOrCreateTerm(taxonomy, name) {
     try {
-        // חיפוש קיים
-        const searchResponse = await fetch(
-            `${API_BASE}/${taxonomy}?search=${encodeURIComponent(name)}`,
-            {
-                headers: {
-                    'Authorization': `Bearer ${authToken}`
-                }
-            }
+        // שלב 1: אחזר את כל המונחים מהטקסונומיה - הסרת context=edit לטובת תאימות רחבה יותר
+        const allTermsResponse = await fetch(
+            `${API_BASE}/${taxonomy}?per_page=100`, 
+            { headers: { 'Authorization': `Bearer ${authToken}` } }
         );
-        
-        if (searchResponse.ok) {
-            const terms = await searchResponse.json();
-            if (terms.length > 0) {
-                return terms[0].id;
+
+        if (allTermsResponse.ok) {
+            const allTerms = await allTermsResponse.json();
+            const exactMatch = allTerms.find(term => term.name === name);
+            if (exactMatch) {
+                return exactMatch.id; // נמצאה התאמה מדויקת
             }
+        } else {
+            // אם לא ניתן לקבל את רשימת המונחים, זו שגיאה חמורה
+            throw new Error(`שגיאה בקבלת רשימת המונחים עבור '${taxonomy}'`);
         }
-        
-        // יצירת חדש
+
+        // שלב 2: אם לא נמצאה התאמה, בדוק הרשאות לפני ניסיון יצירה
+        const userRoles = currentUser.roles || [];
+        if (!userRoles.includes('administrator') && !userRoles.includes('editor')) {
+            throw new Error(`המונח "${name}" לא קיים. אנא פנה למנהל האתר ליצירתו.`);
+        }
+
+        // שלב 3: רק אם יש הרשאה, נסה ליצור מונח חדש
         const createResponse = await fetch(`${API_BASE}/${taxonomy}`, {
             method: 'POST',
             headers: {
@@ -719,14 +864,16 @@ async function getOrCreateTerm(taxonomy, name) {
         });
         
         if (!createResponse.ok) {
-            throw new Error(`שגיאה ביצירת ${taxonomy}`);
+            const errorData = await createResponse.json();
+            console.error(`Error creating term in ${taxonomy}`, errorData);
+            throw new Error(`שגיאה ביצירת המונח "${name}"`);
         }
         
         const newTerm = await createResponse.json();
         return newTerm.id;
         
     } catch (error) {
-        console.error(`שגיאה ב-${taxonomy}:`, error);
+        console.error(`שגיאה בקבלת/יצירת מונח בטקסונומיה '${taxonomy}':`, error);
         throw error;
     }
 }
@@ -784,39 +931,40 @@ async function createTags(tagNames) {
  */
 async function updateLearningGroup(formData) {
     try {
-        const className = CLASSES.find(c => c === formData.classValue) || formData.classValue;
-        const subjectName = SUBJECTS.find(s => s === formData.subjectValue) || formData.subjectValue;
+        if (!formData.saveAsGroup && !savedGroups.find(g => g.id === `group_${formData.classValues.join('_')}_${formData.subjectValues.join('_')}`)) {
+             return; // Don't create a new group if checkbox isn't checked
+        }
         
-        const groupId = `class_${formData.classValue}_${formData.subjectValue}`.replace(/[^a-zA-Z0-9א-ת_]/g, '_');
+        const classNames = formData.classValues;
+        const subjectNames = formData.subjectValues;
         
-        // חיפוש קבוצה קיימת
+        // יצירת ID ייחודי המבוסס על צירוף הערכים
+        const groupId = `group_${classNames.join('_')}_${subjectNames.join('_')}`.replace(/[^a-zA-Z0-9א-ת_]/g, '_');
+        
         let group = savedGroups.find(g => g.id === groupId);
         
         if (group) {
-            // עדכון קיים
             group.lastUsed = Date.now();
             group.useCount++;
-        } else if (formData.saveAsGroup || savedGroups.length < MAX_GROUPS) {
-            // יצירת חדש
+        } else {
             group = {
                 id: groupId,
-                className,
-                subjectName,
-                classSlug: formData.classValue,
-                subjectSlug: formData.subjectValue,
+                className: classNames.join(', '), // הצגת השמות מופרדים בפסיק
+                subjectName: subjectNames.join(', '),
+                classSlugs: classNames, // שמירת המערך המלא
+                subjectSlugs: subjectNames,
                 lastUsed: Date.now(),
                 useCount: 1
             };
-            
             savedGroups.unshift(group);
-            
-            // הגבלה ל-10 קבוצות
-            if (savedGroups.length > MAX_GROUPS) {
-                savedGroups = savedGroups.slice(0, MAX_GROUPS);
-            }
         }
         
-        // שמירה ב-storage
+        // הגבלה ל-10 קבוצות ושמירה
+        savedGroups.sort((a, b) => b.lastUsed - a.lastUsed);
+        if (savedGroups.length > MAX_GROUPS) {
+            savedGroups = savedGroups.slice(0, MAX_GROUPS);
+        }
+        
         await chrome.storage.sync.set({ learningGroups: savedGroups });
         
     } catch (error) {
@@ -828,11 +976,9 @@ async function updateLearningGroup(formData) {
  * איפוס הטופס
  */
 function resetForm() {
-    document.getElementById('titleInput').value = '';
-    document.getElementById('descriptionInput').value = '';
-    document.getElementById('tagsInput').value = '';
-    document.getElementById('creditsInput').value = '';
-    document.getElementById('saveAsGroupCheckbox').checked = false;
+    document.getElementById('mainForm').reset();
+    // איפוס מפורש של תיבות סימון
+    document.querySelectorAll('#classCheckboxes input, #subjectCheckboxes input').forEach(cb => cb.checked = false);
     removeImage();
     hideStatus();
     updateCharCounter();
@@ -889,4 +1035,87 @@ function showError(message) {
     errorText.textContent = message;
     errorMessageDiv.style.display = 'block';
 }
+
+// ===== פונקציות חדשות לניהול מצב =====
+
+/**
+ * עדכון ממשק המשתמש בהתבסס על הרשאות המשתמש
+ */
+function updateUiForUserRole() {
+    const publishBtn = document.getElementById('publishBtn');
+    const publishBtnText = publishBtn.querySelector('.btn-text');
+    const userRoles = currentUser.roles || [];
+
+    if (!userRoles.includes('administrator') && !userRoles.includes('editor')) {
+        publishBtnText.textContent = 'שלח לאישור';
+        publishBtn.title = 'הפוסט יישלח לבדיקה של מנהל לפני הפרסום';
+    }
+}
+
+/**
+ * טעינת מצב שמור (טופס ותמונה) מה-storage
+ */
+async function loadSavedState() {
+    try {
+        const result = await chrome.storage.local.get(['savedFormData', 'capturedImage']);
+        
+        if (result.savedFormData) {
+            populateForm(result.savedFormData);
+        }
+
+        if (result.capturedImage) {
+            selectedImage = result.capturedImage;
+            showImagePreview(result.capturedImage);
+        }
+
+        // ניקוי ה-storage לאחר הטעינה
+        if (result.savedFormData || result.capturedImage) {
+            await chrome.storage.local.remove(['savedFormData', 'capturedImage']);
+        }
+    } catch (error) {
+        console.error('שגיאה בטעינת מצב שמור:', error);
+    }
+}
+
+/**
+ * מילוי הטופס עם נתונים שמורים
+ */
+function populateForm(data) {
+    document.getElementById('titleInput').value = data.title || '';
+    document.getElementById('descriptionInput').value = data.description || '';
+    document.getElementById('tagsInput').value = data.tags || '';
+    document.getElementById('creditsInput').value = data.credits || '';
+    document.getElementById('saveAsGroupCheckbox').checked = data.saveAsGroup || false;
+    
+    // שחזור מצב בחירת הקבוצה
+    if (data.savedGroupId) {
+        // Find the chip that matches the savedGroupId and select it
+        const groupChips = document.querySelectorAll('.chip');
+        groupChips.forEach(chip => {
+            if (chip.dataset.groupId === data.savedGroupId) {
+                selectGroupChip(chip);
+            }
+        });
+    } else {
+        document.getElementById('savedGroupsContainer').style.display = 'none';
+        document.getElementById('newGroupContainer').style.display = 'block';
+        // שחזור מצב תיבות הסימון
+        if (data.classValues) {
+            data.classValues.forEach(slug => {
+                const checkbox = document.querySelector(`#classCheckboxes input[value="${slug}"]`);
+                if (checkbox) checkbox.checked = true;
+            });
+        }
+        if (data.subjectValues) {
+            data.subjectValues.forEach(slug => {
+                const checkbox = document.querySelector(`#subjectCheckboxes input[value="${slug}"]`);
+                if (checkbox) checkbox.checked = true;
+            });
+        }
+    }
+
+    // הפעלת מונה תווים
+    updateCharCounter();
+}
+
 

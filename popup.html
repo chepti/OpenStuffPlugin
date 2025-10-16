@@ -49,67 +49,34 @@
                     קבוצת לימוד
                 </label>
                 
-                <div id="savedGroupsContainer" style="display: none;">
-                    <select id="savedGroupSelect" class="form-select">
-                        <option value="">בחר קבוצה שמורה...</option>
-                    </select>
-                    <button type="button" class="btn-text" id="addNewGroupBtn">+ הוסף קבוצה חדשה</button>
+                <div id="savedGroupsContainer" class="form-section-box" style="display: none;">
+                    <div id="groupChipsContainer" class="chips-container">
+                        <!-- צ'יפים יוכנסו כאן על ידי JavaScript -->
+                    </div>
+                    <button type="button" class="btn-text" id="addNewGroupBtn">+ הוסף/נהל קבוצות</button>
                 </div>
 
                 <div id="newGroupContainer">
-                    <div class="form-row">
-                        <div class="form-col">
-                            <label class="form-label-small">כיתה</label>
-                            <select id="classSelect" class="form-select" required>
-                                <option value="">בחר כיתה</option>
-                                <option value="א">א</option>
-                                <option value="ב">ב</option>
-                                <option value="ג">ג</option>
-                                <option value="ד">ד</option>
-                                <option value="ה">ה</option>
-                                <option value="ו">ו</option>
-                                <option value="ז">ז</option>
-                                <option value="ח">ח</option>
-                                <option value="ט">ט</option>
-                                <option value="י">י</option>
-                                <option value="יא">יא</option>
-                                <option value="יב">יב</option>
-                                <option value="מורים">מורים</option>
-                                <option value="גנים">גנים</option>
-                            </select>
+                    <div class="group-controls-wrapper">
+                        <div class="form-row">
+                            <div class="form-col">
+                                <label class="form-label-small">כיתה (אפשר לבחור כמה)</label>
+                                <div id="classCheckboxes" class="checkbox-container">
+                                    <!-- Checkboxes יוכנסו כאן -->
+                                </div>
+                            </div>
+                            <div class="form-col">
+                                <label class="form-label-small">תחום דעת (אפשר לבחור כמה)</label>
+                                <div id="subjectCheckboxes" class="checkbox-container">
+                                    <!-- Checkboxes יוכנסו כאן -->
+                                </div>
+                            </div>
                         </div>
-                        <div class="form-col">
-                            <label class="form-label-small">תחום דעת</label>
-                            <select id="subjectSelect" class="form-select" required>
-                                <option value="">בחר תחום</option>
-                                <option value="אמנות  תקשורת">אמנות תקשורת</option>
-                                <option value="אנגלית">אנגלית</option>
-                                <option value="היסטוריה">היסטוריה</option>
-                                <option value="כישורי חיים">כישורי חיים</option>
-                                <option value="מדע וטכנולוגיה">מדע וטכנולוגיה</option>
-                                <option value="מדעי המחשב">מדעי המחשב</option>
-                                <option value="פיזיקה">פיזיקה</option>
-                                <option value="ביולוגיה">ביולוגיה</option>
-                                <option value="כימיה">כימיה</option>
-                                <option value="מולדת">מולדת</option>
-                                <option value="חברה ואזרחות">חברה ואזרחות</option>
-                                <option value="מתמטיקה">מתמטיקה</option>
-                                <option value="שפה">שפה</option>
-                                <option value="ספרות">ספרות</option>
-                                <option value="לשון">לשון</option>
-                                <option value='תנ"ך'>תנ"ך</option>
-                                <option value="משנה">משנה</option>
-                                <option value="תרבות יהודית ישראלית">תרבות יהודית ישראלית</option>
-                                <option value="כללי">כללי</option>
-                                <option value="מעגל השנה">מעגל השנה</option>
-                                <option value="אחר">אחר</option>
-                            </select>
-                        </div>
+                        <label class="checkbox-label">
+                            <input type="checkbox" id="saveAsGroupCheckbox">
+                            <span>שמור כקבוצה מועדפת</span>
+                        </label>
                     </div>
-                    <label class="checkbox-label">
-                        <input type="checkbox" id="saveAsGroupCheckbox">
-                        <span>שמור כקבוצה מועדפת</span>
-                    </label>
                 </div>
             </div>
 
@@ -131,9 +98,9 @@
                     תיאור קצר / פתיח
                     <span class="required">*</span>
                 </label>
-                <textarea id="descriptionInput" class="form-textarea" placeholder="תאר את התוכן... (מינימום 120 תווים)" rows="4" required></textarea>
+                <textarea id="descriptionInput" class="form-textarea" placeholder="תאר את התוכן... (לפחות 40 תווים)" rows="4" required></textarea>
                 <div class="char-counter">
-                    <span id="charCount">0</span> / 120 תווים מינימום
+                    <span id="charCount">0</span> / 40 תווים מינימום
                 </div>
                 <div class="field-error" id="descriptionError"></div>
             </div>
@@ -155,9 +122,9 @@
                     תמונה ראשית
                 </label>
                 <div class="image-controls">
-                    <button type="button" class="btn-secondary" id="captureScreenBtn">
-                        <span class="btn-icon">🎯</span>
-                        צלם מסך מהדף
+                    <button type="button" class="btn-secondary" id="prepareCaptureBtn">
+                        <span class="btn-icon">🤏</span>
+                        הכן לצילום (מזער)
                     </button>
                     <button type="button" class="btn-secondary" id="uploadFileBtn">
                         <span class="btn-icon">📎</span>
@@ -170,27 +137,30 @@
                     <button type="button" class="btn-remove" id="removeImageBtn">✕</button>
                 </div>
             </div>
+            
+            <div class="form-row">
+                <!-- קישור מקור -->
+                <div class="form-section">
+                    <label class="form-label" for="sourceUrlInput">
+                        <span class="label-icon">🔗</span>
+                        קישור מקור
+                    </label>
+                    <input type="url" id="sourceUrlInput" class="form-input" readonly>
+                </div>
 
-            <!-- קישור מקור -->
-            <div class="form-section">
-                <label class="form-label" for="sourceUrlInput">
-                    <span class="label-icon">🔗</span>
-                    קישור מקור
-                </label>
-                <input type="url" id="sourceUrlInput" class="form-input" readonly>
+                <!-- פלטפורמה -->
+                <div class="form-section form-section-inline">
+                    <label class="form-label" for="platformInput">
+                        <span class="label-icon">💻</span>
+                        פלטפורמה
+                    </label>
+                    <input type="text" id="platformInput" class="form-input" placeholder="זוהה אוטומטית...">
+                </div>
             </div>
 
-            <!-- פלטפורמה -->
-            <div class="form-section">
-                <label class="form-label" for="platformInput">
-                    <span class="label-icon">💻</span>
-                    פלטפורמה
-                </label>
-                <input type="text" id="platformInput" class="form-input" placeholder="זוהה אוטומטית...">
-            </div>
 
             <!-- קרדיטס -->
-            <div class="form-section">
+            <div class="form-section form-section-inline">
                 <label class="form-label" for="creditsInput">
                     <span class="label-icon">👤</span>
                     קרדיט (למי לתת קרדיט)
@@ -207,12 +177,13 @@
                     </button>
                     <button type="button" class="btn-primary btn-publish" id="publishBtn">
                         <span class="btn-icon">🌍</span>
-                        פרסם לכולם
+                        <span class="btn-text">פרסם לכולם</span>
                     </button>
                 </div>
                 <div class="draft-counter" id="draftCounter">
                     נותרו <span id="draftCount">10</span>/10 שמירות פרטיות
                 </div>
+                <a href="#" id="manageDraftsLink" class="btn-link" style="display: none; margin-top: 8px; text-align: center; display: none;">נהל את הטיוטות שלך ופרסם אותן</a>
             </div>
 
             <!-- אזור סטטוס -->

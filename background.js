@@ -5,13 +5,52 @@
 
 // האזנה להודעות מה-popup
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
-    if (request.action === 'captureArea') {
+    if (request.action === 'captureArea') { // נשאר לתאימות לאחור, למרות שלא בשימוש כרגע
         handleCaptureArea(request.tabId)
             .then(result => sendResponse(result))
             .catch(error => sendResponse({ success: false, error: error.message }));
         return true; // יאפשר תגובה אסינכרונית
+    } else if (request.action === 'initiateCapture') {
+        // התהליך החדש: צלם ושמור ב-storage
+        handleAndStoreCapture(request.tabId);
+        // אין צורך לשלוח תגובה חזרה ל-popup כי הוא נסגר
     }
 });
+
+/**
+ * פונקציית מעטפת חדשה: מפעילה צילום ושומרת את התוצאה
+ */
+async function handleAndStoreCapture(tabId) {
+    try {
+        // עדכון התג לחיווי על תחילת התהליך
+        await chrome.action.setBadgeText({ text: '...', tabId });
+        await chrome.action.setBadgeBackgroundColor({ color: '#4A90E2', tabId });
+
+        const result = await handleCaptureArea(tabId);
+        if (result && result.success && result.dataUrl) {
+            // שמור את התמונה ב-storage
+            await chrome.storage.local.set({ capturedImage: result.dataUrl });
+            
+            // עדכון התג לחיווי הצלחה
+            await chrome.action.setBadgeText({ text: '✅', tabId });
+            await chrome.action.setBadgeBackgroundColor({ color: '#68b85e', tabId });
+        } else {
+            // עדכון התג לחיווי ביטול או כישלון
+            await chrome.action.setBadgeText({ text: '❌', tabId });
+            await chrome.action.setBadgeBackgroundColor({ color: '#ff6b6b', tabId });
+        }
+    } catch (error) {
+        console.error('שגיאה בתהליך הצילום והשמירה:', error);
+        await chrome.action.setBadgeText({ text: '❌', tabId });
+        await chrome.action.setBadgeBackgroundColor({ color: '#ff6b6b', tabId });
+    } finally {
+        // ניקוי התג לאחר 4 שניות
+        setTimeout(async () => {
+            await chrome.action.setBadgeText({ text: '', tabId });
+        }, 4000);
+    }
+}
+
 
 /**
  * טיפול בצילום איזור מסך
@@ -80,41 +119,36 @@ function waitForAreaSelection(tabId) {
  * חיתוך תמונה לפי קואורדינטות
  */
 async function cropImage(dataUrl, coords) {
-    return new Promise((resolve, reject) => {
-        const img = new Image();
+    try {
+        // המרת dataUrl ל-blob, יצירת bitmap, וחיתוך באמצעות OffscreenCanvas
+        // גישה זו מודרנית ועובדת בתוך Service Worker, בניגוד לשימוש ב- new Image()
+        const response = await fetch(dataUrl);
+        const blob = await response.blob();
+        const imageBitmap = await createImageBitmap(blob);
+
+        const canvas = new OffscreenCanvas(coords.width, coords.height);
+        const ctx = canvas.getContext('2d');
+
+        ctx.drawImage(
+            imageBitmap,
+            coords.x, coords.y, coords.width, coords.height, // source rect
+            0, 0, coords.width, coords.height              // destination rect
+        );
+
+        // המרת ה-canvas בחזרה ל-dataUrl
+        const resultBlob = await canvas.convertToBlob({ type: 'image/png' });
         
-        img.onload = () => {
-            try {
-                // יצירת canvas
-                const canvas = new OffscreenCanvas(coords.width, coords.height);
-                const ctx = canvas.getContext('2d');
-                
-                // חיתוך התמונה
-                ctx.drawImage(
-                    img,
-                    coords.x, coords.y, coords.width, coords.height,
-                    0, 0, coords.width, coords.height
-                );
-                
-                // דחיסה והמרה ל-Data URL
-                canvas.convertToBlob({
-                    type: 'image/png',
-                    quality: 0.85
-                }).then(blob => {
-                    const reader = new FileReader();
-                    reader.onloadend = () => resolve(reader.result);
-                    reader.onerror = reject;
-                    reader.readAsDataURL(blob);
-                });
-                
-            } catch (error) {
-                reject(error);
-            }
-        };
-        
-        img.onerror = () => reject(new Error('שגיאה בטעינת התמונה'));
-        img.src = dataUrl;
-    });
+        return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onloadend = () => resolve(reader.result);
+            reader.onerror = (err) => reject(new Error('שגיאה בהמרת התמונה החתוכה חזרה ל-dataUrl'));
+            reader.readAsDataURL(resultBlob);
+        });
+
+    } catch (error) {
+        console.error('שגיאה קריטית בחיתוך התמונה:', error);
+        throw new Error('שגיאה בעיבוד התמונה');
+    }
 }
 
 /**

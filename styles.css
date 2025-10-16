@@ -8,8 +8,13 @@
 }
 
 body {
-    width: 450px;
-    min-height: 400px;
+    width: 500px;
+    min-width: 480px;
+    height: 85vh;
+    min-height: 650px;
+    max-height: 900px;
+    resize: both;
+    overflow: auto;
     background: #ffffff;
     color: #333333;
     font-size: 14px;
@@ -74,7 +79,7 @@ body {
 
 /* תוכן ראשי */
 .main-content {
-    padding: 20px;
+    padding: 16px;
 }
 
 /* הודעת שגיאה */
@@ -116,7 +121,7 @@ body {
 
 /* חלקי טופס */
 .form-section {
-    margin-bottom: 20px;
+    margin-bottom: 16px;
 }
 
 .form-label {
@@ -151,7 +156,7 @@ body {
 .form-select,
 .form-textarea {
     width: 100%;
-    padding: 12px 14px;
+    padding: 10px 12px;
     border: 2px solid #e0e0e0;
     border-radius: 8px;
     font-size: 14px;
@@ -349,12 +354,12 @@ body {
 .action-buttons {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 8px;
 }
 
 .btn-primary {
     width: 100%;
-    padding: 14px 24px;
+    padding: 12px 20px;
     border: none;
     border-radius: 50px;
     cursor: pointer;
@@ -371,12 +376,12 @@ body {
 }
 
 .btn-draft {
-    background: linear-gradient(135deg, #7ec977 0%, #68b85e 100%);
+    background: linear-gradient(135deg, #4A90E2 0%, #357ABD 100%);
 }
 
 .btn-draft:hover:not(:disabled) {
     transform: translateY(-2px);
-    box-shadow: 0 6px 16px rgba(126, 201, 119, 0.4);
+    box-shadow: 0 6px 16px rgba(74, 144, 226, 0.4);
 }
 
 .btn-publish {
@@ -529,5 +534,157 @@ body {
     .form-row {
         grid-template-columns: 1fr;
     }
+}
+
+/* ===== הוספות חדשות עבור ממשק קומפקטי ===== */
+
+/* מעטפת לבקרות קבוצה (שדות + צ'קבוקס) */
+.group-controls-wrapper {
+    display: flex;
+    align-items: flex-end;
+    gap: 16px;
+}
+.group-controls-wrapper .form-row {
+    flex-grow: 1;
+}
+.group-controls-wrapper .checkbox-label {
+    margin-bottom: 10px; /* יישור تقريبي עם השדות */
+    white-space: nowrap;
+}
+
+/* סגנון לשדה עם תווית באותה שורה */
+.form-section-inline {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+}
+.form-section-inline .form-label {
+    margin-bottom: 0;
+    flex-shrink: 0;
+}
+
+/* ===== סגנונות חדשים לצ'יפים (Chips) ===== */
+
+.form-section-box {
+    background-color: #f7f9fc;
+    border: 1px solid #e0e6ed;
+    border-radius: 8px;
+    padding: 12px;
+}
+
+.chips-container {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.chip {
+    display: flex;
+    align-items: center;
+    background-color: #ffffff;
+    border: 1px solid #cdd5e0;
+    color: #334155;
+    border-radius: 16px;
+    padding: 6px 12px;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.2s ease-in-out;
+    user-select: none;
+}
+
+.chip:hover {
+    border-color: #4A90E2;
+    transform: translateY(-1px);
+}
+
+.chip.active {
+    background-color: #4A90E2;
+    color: white;
+    border-color: #4A90E2;
+    font-weight: 500;
+    box-shadow: 0 2px 8px rgba(74, 144, 226, 0.3);
+}
+
+.chip.active .chip-delete {
+    color: white;
+    opacity: 0.7;
+}
+
+.chip.active .chip-delete:hover {
+    opacity: 1;
+    background-color: rgba(255, 255, 255, 0.2);
+}
+
+.chip-delete {
+    margin-right: 8px;
+    margin-left: -4px; /* קיזוז */
+    width: 18px;
+    height: 18px;
+    border: none;
+    background-color: transparent;
+    color: #94a3b8;
+    border-radius: 50%;
+    cursor: pointer;
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+}
+
+.chip-delete:hover {
+    background-color: #e2e8f0;
+    color: #334155;
+}
+
+/* ===== סגנונות חדשים עבור Checkbox Container ===== */
+.checkbox-container {
+    background-color: #ffffff;
+    border: 2px solid #e0e0e0;
+    border-radius: 8px;
+    padding: 10px;
+    max-height: 150px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    transition: border-color 0.3s;
+}
+
+.checkbox-container:focus-within {
+    border-color: #4A90E2;
+}
+
+.checkbox-container-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.checkbox-container-item input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    cursor: pointer;
+    accent-color: #4A90E2;
+}
+
+/* התאמת גלילה לדפדפני Webkit */
+.checkbox-container::-webkit-scrollbar {
+    width: 6px;
+}
+.checkbox-container::-webkit-scrollbar-track {
+    background: #f1f1f1;
+    border-radius: 3px;
+}
+.checkbox-container::-webkit-scrollbar-thumb {
+    background: #cdd5e0;
+    border-radius: 3px;
+}
+.checkbox-container::-webkit-scrollbar-thumb:hover {
+    background: #aab5c5;
 }
 
