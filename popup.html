@@ -61,14 +61,26 @@
                         <div class="form-row">
                             <div class="form-col">
                                 <label class="form-label-small">כיתה (אפשר לבחור כמה)</label>
-                                <div id="classCheckboxes" class="checkbox-container">
-                                    <!-- Checkboxes יוכנסו כאן -->
+                                <div class="multiselect" id="classMultiselect">
+                                    <div class="select-box">
+                                        <span class="select-text">בחר כיתות...</span>
+                                        <span class="select-arrow">▼</span>
+                                    </div>
+                                    <div class="dropdown-options" id="classDropdownOptions">
+                                        <!-- Options will be populated by JS -->
+                                    </div>
                                 </div>
                             </div>
                             <div class="form-col">
                                 <label class="form-label-small">תחום דעת (אפשר לבחור כמה)</label>
-                                <div id="subjectCheckboxes" class="checkbox-container">
-                                    <!-- Checkboxes יוכנסו כאן -->
+                                 <div class="multiselect" id="subjectMultiselect">
+                                    <div class="select-box">
+                                        <span class="select-text">בחר תחומי דעת...</span>
+                                        <span class="select-arrow">▼</span>
+                                    </div>
+                                    <div class="dropdown-options" id="subjectDropdownOptions">
+                                        <!-- Options will be populated by JS -->
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -109,7 +121,7 @@
             <div class="form-section">
                 <label class="form-label" for="tagsInput">
                     <span class="label-icon">🏷️</span>
-                    תגיות (מילות מפתח)
+                    תגיות
                 </label>
                 <input type="text" id="tagsInput" class="form-input" placeholder="משחקים, אינטראקטיבי, תרגול (הפרד בפסיקים)">
                 <div class="field-hint">הפרד תגיות בפסיקים</div>
@@ -140,10 +152,10 @@
             
             <div class="form-row">
                 <!-- קישור מקור -->
-                <div class="form-section">
+                <div class="form-section form-section-inline">
                     <label class="form-label" for="sourceUrlInput">
                         <span class="label-icon">🔗</span>
-                        קישור מקור
+                        קישור
                     </label>
                     <input type="url" id="sourceUrlInput" class="form-input" readonly>
                 </div>
@@ -163,7 +175,7 @@
             <div class="form-section form-section-inline">
                 <label class="form-label" for="creditsInput">
                     <span class="label-icon">👤</span>
-                    קרדיט (למי לתת קרדיט)
+                    קרדיט
                 </label>
                 <input type="text" id="creditsInput" class="form-input" placeholder="שם היוצר או המקור">
             </div>
@@ -177,7 +189,7 @@
                     </button>
                     <button type="button" class="btn-primary btn-publish" id="publishBtn">
                         <span class="btn-icon">🌍</span>
-                        <span class="btn-text">פרסם לכולם</span>
+                        <span class="btn-text">שלח לאישור</span>
                     </button>
                 </div>
                 <div class="draft-counter" id="draftCounter">

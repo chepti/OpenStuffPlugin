@@ -67,7 +67,7 @@ async function initPopup() {
         await chrome.action.setBadgeText({ text: '' });
 
         // Populate checkboxes before other actions
-        populateCheckboxes();
+        initializeMultiselects();
 
         // --- טעינת מצב שמור ---
         await loadSavedState();
@@ -181,33 +181,62 @@ function handleAuthError(error) {
 /**
  * יצירת תיבות סימון עבור כיתות ותחומי דעת
  */
-function populateCheckboxes() {
-    const classContainer = document.getElementById('classCheckboxes');
-    const subjectContainer = document.getElementById('subjectCheckboxes');
+function initializeMultiselects() {
+    setupMultiselect('classMultiselect', CLASSES, 'בחר כיתות...');
+    setupMultiselect('subjectMultiselect', SUBJECTS, 'בחר תחומי דעת...');
+}
 
-    CLASSES.forEach(className => {
+function setupMultiselect(containerId, options, placeholder) {
+    const container = document.getElementById(containerId);
+    const selectBox = container.querySelector('.select-box');
+    const selectText = container.querySelector('.select-text');
+    const optionsContainer = container.querySelector('.dropdown-options');
+
+    // Populate options
+    options.forEach(optionValue => {
         const label = document.createElement('label');
-        label.className = 'checkbox-container-item';
         const checkbox = document.createElement('input');
         checkbox.type = 'checkbox';
-        checkbox.name = 'class';
-        checkbox.value = className;
+        checkbox.value = optionValue;
         label.appendChild(checkbox);
-        label.appendChild(document.createTextNode(` ${className}`));
-        classContainer.appendChild(label);
+        label.appendChild(document.createTextNode(` ${optionValue}`));
+        optionsContainer.appendChild(label);
     });
 
-    SUBJECTS.forEach(subjectName => {
-        const label = document.createElement('label');
-        label.className = 'checkbox-container-item';
-        const checkbox = document.createElement('input');
-        checkbox.type = 'checkbox';
-        checkbox.name = 'subject';
-        checkbox.value = subjectName;
-        label.appendChild(checkbox);
-        label.appendChild(document.createTextNode(` ${subjectName}`));
-        subjectContainer.appendChild(label);
+    // Update display text
+    const updateSelectText = () => {
+        const selectedOptions = Array.from(optionsContainer.querySelectorAll('input:checked'))
+            .map(cb => cb.value);
+        
+        if (selectedOptions.length === 0) {
+            selectText.textContent = placeholder;
+            selectText.classList.add('placeholder');
+        } else if (selectedOptions.length > 2) {
+            selectText.textContent = `${selectedOptions.length} פריטים נבחרו`;
+            selectText.classList.remove('placeholder');
+        } else {
+            selectText.textContent = selectedOptions.join(', ');
+            selectText.classList.remove('placeholder');
+        }
+    };
+
+    // Event listener for opening/closing
+    selectBox.addEventListener('click', (e) => {
+        e.stopPropagation();
+        container.classList.toggle('open');
     });
+
+    // Event listener for changes
+    optionsContainer.addEventListener('change', updateSelectText);
+    
+    // Close when clicking outside
+    document.addEventListener('click', (e) => {
+        if (!container.contains(e.target)) {
+            container.classList.remove('open');
+        }
+    });
+
+    updateSelectText(); // Initial text
 }
 
 
@@ -299,17 +328,50 @@ function selectGroupChip(chipToSelect) {
     const group = savedGroups.find(g => g.id === groupId);
     if (group) {
         // איפוס כל תיבות הסימון
-        document.querySelectorAll('#classCheckboxes input, #subjectCheckboxes input').forEach(cb => cb.checked = false);
+        document.querySelectorAll('#classDropdownOptions input, #subjectDropdownOptions input').forEach(cb => cb.checked = false);
         
         // סימון התיבות לפי הקבוצה
         group.classSlugs.forEach(slug => {
-            const checkbox = document.querySelector(`#classCheckboxes input[value="${slug}"]`);
+            const checkbox = document.querySelector(`#classDropdownOptions input[value="${slug}"]`);
             if (checkbox) checkbox.checked = true;
         });
         group.subjectSlugs.forEach(slug => {
-            const checkbox = document.querySelector(`#subjectCheckboxes input[value="${slug}"]`);
+            const checkbox = document.querySelector(`#subjectDropdownOptions input[value="${slug}"]`);
             if (checkbox) checkbox.checked = true;
         });
+        
+        // עדכון תצוגת ה-multiselects
+        document.querySelectorAll('.multiselect').forEach(ms => {
+            ms.querySelector('.select-box').dispatchEvent(new Event('change', { bubbles: true }));
+             if (ms.updateSelectText) {
+                ms.updateSelectText();
+            }
+        });
+        
+        // עדכון תצוגת ה-multiselects - קריאה ישירה לפונקציה המעדכנת
+        updateMultiselectDisplay('classMultiselect');
+        updateMultiselectDisplay('subjectMultiselect');
+    }
+}
+
+function updateMultiselectDisplay(containerId) {
+    const container = document.getElementById(containerId);
+    const selectText = container.querySelector('.select-text');
+    const optionsContainer = container.querySelector('.dropdown-options');
+    const placeholder = (containerId === 'classMultiselect') ? 'בחר כיתות...' : 'בחר תחומי דעת...';
+
+    const selectedOptions = Array.from(optionsContainer.querySelectorAll('input:checked'))
+        .map(cb => cb.value);
+    
+    if (selectedOptions.length === 0) {
+        selectText.textContent = placeholder;
+        selectText.classList.add('placeholder');
+    } else if (selectedOptions.length > 2) {
+        selectText.textContent = `${selectedOptions.length} פריטים נבחרו`;
+        selectText.classList.remove('placeholder');
+    } else {
+        selectText.textContent = selectedOptions.join(', ');
+        selectText.classList.remove('placeholder');
     }
 }
 
@@ -586,8 +648,8 @@ function validateForm() {
     }
     
     // בדיקת בחירת קבוצה (לפחות אחת מכל סוג)
-    const selectedClasses = Array.from(document.querySelectorAll('#classCheckboxes input:checked')).map(cb => cb.value);
-    const selectedSubjects = Array.from(document.querySelectorAll('#subjectCheckboxes input:checked')).map(cb => cb.value);
+    const selectedClasses = Array.from(document.querySelectorAll('#classDropdownOptions input:checked')).map(cb => cb.value);
+    const selectedSubjects = Array.from(document.querySelectorAll('#subjectDropdownOptions input:checked')).map(cb => cb.value);
     
     if (selectedClasses.length === 0 || selectedSubjects.length === 0) {
         showStatus('יש לבחור לפחות כיתה אחת ותחום דעת אחד', 'error');
@@ -692,8 +754,8 @@ function collectFormData(isTemporarySave = false) {
     const savedGroupId = activeChip ? activeChip.dataset.groupId : null;
     
     // איסוף ערכים מתיבות הסימון
-    const classValues = Array.from(document.querySelectorAll('#classCheckboxes input:checked')).map(cb => cb.value);
-    const subjectValues = Array.from(document.querySelectorAll('#subjectCheckboxes input:checked')).map(cb => cb.value);
+    const classValues = Array.from(document.querySelectorAll('#classDropdownOptions input:checked')).map(cb => cb.value);
+    const subjectValues = Array.from(document.querySelectorAll('#subjectDropdownOptions input:checked')).map(cb => cb.value);
 
     return {
         title: document.getElementById('titleInput').value.trim(),
@@ -978,11 +1040,15 @@ async function updateLearningGroup(formData) {
 function resetForm() {
     document.getElementById('mainForm').reset();
     // איפוס מפורש של תיבות סימון
-    document.querySelectorAll('#classCheckboxes input, #subjectCheckboxes input').forEach(cb => cb.checked = false);
+    document.querySelectorAll('#classDropdownOptions input, #subjectDropdownOptions input').forEach(cb => cb.checked = false);
     removeImage();
     hideStatus();
     updateCharCounter();
     loadSavedGroups();
+    
+    // איפוס תצוגת ה-multiselects
+    updateMultiselectDisplay('classMultiselect');
+    updateMultiselectDisplay('subjectMultiselect');
 }
 
 /**
@@ -1102,16 +1168,20 @@ function populateForm(data) {
         // שחזור מצב תיבות הסימון
         if (data.classValues) {
             data.classValues.forEach(slug => {
-                const checkbox = document.querySelector(`#classCheckboxes input[value="${slug}"]`);
+                const checkbox = document.querySelector(`#classDropdownOptions input[value="${slug}"]`);
                 if (checkbox) checkbox.checked = true;
             });
         }
         if (data.subjectValues) {
             data.subjectValues.forEach(slug => {
-                const checkbox = document.querySelector(`#subjectCheckboxes input[value="${slug}"]`);
+                const checkbox = document.querySelector(`#subjectDropdownOptions input[value="${slug}"]`);
                 if (checkbox) checkbox.checked = true;
             });
         }
+        
+        // עדכון תצוגת ה-multiselects
+        updateMultiselectDisplay('classMultiselect');
+        updateMultiselectDisplay('subjectMultiselect');
     }
 
     // הפעלת מונה תווים
