@@ -1,0 +1,24 @@
+{
+  "name": "openstuff-chrome-extension",
+  "version": "1.0.0",
+  "description": "תוסף Chrome לשמירה מהירה של תוכן חינוכי ב-WordPress - חומר פתוח",
+  "main": "popup.js",
+  "scripts": {
+    "test": "echo \"No tests yet\" && exit 0"
+  },
+  "keywords": [
+    "chrome-extension",
+    "wordpress",
+    "education",
+    "hebrew",
+    "openstuff"
+  ],
+  "author": "חומר פתוח",
+  "license": "UNLICENSED",
+  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/chepti/OpenStuffPlugin.git"
+  }
+}
+

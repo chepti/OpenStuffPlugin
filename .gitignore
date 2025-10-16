@@ -1,0 +1,27 @@
+# Node modules (if using npm for development)
+node_modules/
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Temporary files
+*.tmp
+*.bak
+*.log
+
+# Development files
+.env
+.env.local
+
+# Chrome extension private key
+*.pem
+
