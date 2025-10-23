@@ -69,20 +69,19 @@ async function initPopup() {
         // Populate checkboxes before other actions
         initializeMultiselects();
 
-        // --- טעינת מצב שמור ---
-        await loadSavedState();
-
-        // קבלת הכרטיסייה הנוכחית
+        // --- סדר פעולות משופר ---
+        // 1. קבלת מידע על הכרטיסייה הנוכחית
         const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
         currentTab = tab;
         
-        // מילוי URL המקור
+        // 2. מילוי שדות ממידע הכרטיסייה הנוכחית (כברירת מחדל)
         document.getElementById('sourceUrlInput').value = tab.url;
-        
-        // זיהוי פלטפורמה
         const platform = detectPlatform(tab.url);
         document.getElementById('platformInput').value = platform;
-        
+
+        // 3. טעינת מצב שמור (שיכול לדרוס את ברירת המחדל עם מידע מהצילום)
+        await loadSavedState();
+
         // בדיקת אימות
         await checkAuthentication();
         
@@ -331,14 +330,18 @@ function selectGroupChip(chipToSelect) {
         document.querySelectorAll('#classDropdownOptions input, #subjectDropdownOptions input').forEach(cb => cb.checked = false);
         
         // סימון התיבות לפי הקבוצה
-        group.classSlugs.forEach(slug => {
-            const checkbox = document.querySelector(`#classDropdownOptions input[value="${slug}"]`);
-            if (checkbox) checkbox.checked = true;
-        });
-        group.subjectSlugs.forEach(slug => {
-            const checkbox = document.querySelector(`#subjectDropdownOptions input[value="${slug}"]`);
-            if (checkbox) checkbox.checked = true;
-        });
+        if (group.classSlugs) {
+            group.classSlugs.forEach(slug => {
+                const checkbox = document.querySelector(`#classDropdownOptions input[value="${slug}"]`);
+                if (checkbox) checkbox.checked = true;
+            });
+        }
+        if (group.subjectSlugs) {
+            group.subjectSlugs.forEach(slug => {
+                const checkbox = document.querySelector(`#subjectDropdownOptions input[value="${slug}"]`);
+                if (checkbox) checkbox.checked = true;
+            });
+        }
         
         // עדכון תצוגת ה-multiselects
         document.querySelectorAll('.multiselect').forEach(ms => {
@@ -435,24 +438,29 @@ function updateDraftCounter() {
     countSpan.textContent = Math.max(0, remaining);
     
     // הגדרת הקישור לניהול טיוטות
-    const draftsAdminUrl = `${SITE_URL}/wp-admin/edit.php?post_status=draft&post_type=post`;
-    manageLink.href = draftsAdminUrl;
+    if (currentUser && currentUser.id) {
+        const draftsUserUrl = `${SITE_URL}/friends/${currentUser.id}/my-posts/`;
+        manageLink.href = draftsUserUrl;
+    } else {
+        // Fallback to old admin URL if user object is not available
+        manageLink.href = `${SITE_URL}/wp-admin/edit.php?post_status=draft&post_type=post`;
+    }
     manageLink.target = '_blank';
     
+    // הצגת הקישור באופן קבוע
+    manageLink.style.display = 'block';
+
     if (remaining <= 0) {
         counterDiv.classList.add('limit');
         draftBtn.disabled = true;
         draftBtn.title = 'הגעת למגבלת 10 פוסטים פרטיים. פרסם כמה מהם כדי להמשיך ✨';
-        manageLink.style.display = 'block'; // הצג קישור
     } else if (remaining <= 3) {
         counterDiv.classList.add('warning');
         counterDiv.classList.remove('limit');
         draftBtn.disabled = false;
-        manageLink.style.display = 'none'; // הסתר קישור
     } else {
         counterDiv.classList.remove('warning', 'limit');
         draftBtn.disabled = false;
-        manageLink.style.display = 'none'; // הסתר קישור
     }
 }
 
@@ -1150,6 +1158,15 @@ function populateForm(data) {
     document.getElementById('titleInput').value = data.title || '';
     document.getElementById('descriptionInput').value = data.description || '';
     document.getElementById('tagsInput').value = data.tags || '';
+    
+    // שחזור מידע שהיה בזמן הצילום
+    if (data.sourceUrl) {
+        document.getElementById('sourceUrlInput').value = data.sourceUrl;
+    }
+    if (data.platform) {
+        document.getElementById('platformInput').value = data.platform;
+    }
+    
     document.getElementById('creditsInput').value = data.credits || '';
     document.getElementById('saveAsGroupCheckbox').checked = data.saveAsGroup || false;
     

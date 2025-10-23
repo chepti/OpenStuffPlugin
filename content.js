@@ -147,6 +147,11 @@
         // קבלת device pixel ratio לתמיכה במסכי Retina
         const dpr = window.devicePixelRatio || 1;
         
+        // הסתרת השכבה *לפני* שליחת ההודעה לצילום
+        if (overlay) {
+            overlay.style.display = 'none';
+        }
+
         // שליחת הקואורדינטות ל-background script
         chrome.runtime.sendMessage({
             action: 'areaSelected',

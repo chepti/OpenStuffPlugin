@@ -60,7 +60,7 @@
                     <div class="group-controls-wrapper">
                         <div class="form-row">
                             <div class="form-col">
-                                <label class="form-label-small">כיתה (אפשר לבחור כמה)</label>
+                                <label class="form-label-small">כיתה</label>
                                 <div class="multiselect" id="classMultiselect">
                                     <div class="select-box">
                                         <span class="select-text">בחר כיתות...</span>
@@ -72,7 +72,7 @@
                                 </div>
                             </div>
                             <div class="form-col">
-                                <label class="form-label-small">תחום דעת (אפשר לבחור כמה)</label>
+                                <label class="form-label-small">תחום דעת</label>
                                  <div class="multiselect" id="subjectMultiselect">
                                     <div class="select-box">
                                         <span class="select-text">בחר תחומי דעת...</span>
@@ -106,37 +106,38 @@
             <!-- תיאור -->
             <div class="form-section">
                 <label class="form-label" for="descriptionInput">
-                    <span class="label-icon">📝</span>
-                    תיאור קצר / פתיח
-                    <span class="required">*</span>
+                    <span>
+                        <span class="label-icon">📝</span>
+                        תיאור
+                        <span class="required">*</span>
+                    </span>
+                    <div class="char-counter">
+                        <span id="charCount">0</span> / 40 תווים מינימום
+                    </div>
                 </label>
                 <textarea id="descriptionInput" class="form-textarea" placeholder="תאר את התוכן... (לפחות 40 תווים)" rows="4" required></textarea>
-                <div class="char-counter">
-                    <span id="charCount">0</span> / 40 תווים מינימום
-                </div>
                 <div class="field-error" id="descriptionError"></div>
             </div>
 
             <!-- תגיות -->
-            <div class="form-section">
+            <div class="form-section form-section-inline">
                 <label class="form-label" for="tagsInput">
                     <span class="label-icon">🏷️</span>
                     תגיות
                 </label>
                 <input type="text" id="tagsInput" class="form-input" placeholder="משחקים, אינטראקטיבי, תרגול (הפרד בפסיקים)">
-                <div class="field-hint">הפרד תגיות בפסיקים</div>
             </div>
 
             <!-- תמונה ראשית -->
-            <div class="form-section">
+            <div class="form-section form-section-inline">
                 <label class="form-label">
                     <span class="label-icon">📸</span>
                     תמונה ראשית
                 </label>
                 <div class="image-controls">
-                    <button type="button" class="btn-secondary" id="prepareCaptureBtn">
+                    <button type="button" class="btn-secondary" id="prepareCaptureBtn" title="על מנת ללכוד תמונה ראשית, לחצו על כפתור הגזירה. חלונית התוסף תיסגר. אחרי הגזירה, פתחו אותה מחדש, והתמונה שלכדתם תופיע כאן.">
                         <span class="btn-icon">🤏</span>
-                        הכן לצילום (מזער)
+                        גזור חיתוך מסך
                     </button>
                     <button type="button" class="btn-secondary" id="uploadFileBtn">
                         <span class="btn-icon">📎</span>
@@ -144,10 +145,10 @@
                     </button>
                     <input type="file" id="fileInput" accept="image/*" style="display: none;">
                 </div>
-                <div id="imagePreview" class="image-preview" style="display: none;">
-                    <img id="previewImg" src="" alt="תצוגה מקדימה">
-                    <button type="button" class="btn-remove" id="removeImageBtn">✕</button>
-                </div>
+            </div>
+            <div id="imagePreview" class="image-preview" style="display: none;">
+                <img id="previewImg" src="" alt="תצוגה מקדימה">
+                <button type="button" class="btn-remove" id="removeImageBtn">✕</button>
             </div>
             
             <div class="form-row">
@@ -183,19 +184,23 @@
             <!-- כפתורי פעולה -->
             <div class="form-section">
                 <div class="action-buttons">
-                    <button type="button" class="btn-primary btn-draft" id="saveDraftBtn">
-                        <span class="btn-icon">💾</span>
-                        שמור לי בצד (פרטי)
-                    </button>
-                    <button type="button" class="btn-primary btn-publish" id="publishBtn">
-                        <span class="btn-icon">🌍</span>
-                        <span class="btn-text">שלח לאישור</span>
-                    </button>
+                    <div class="draft-button-wrapper">
+                        <button type="button" class="btn-primary btn-draft" id="saveDraftBtn">
+                            <span class="btn-icon">💾</span>
+                            שמור לי בצד (פרטי)
+                        </button>
+                        <div class="draft-counter" id="draftCounter">
+                            נותרו <span id="draftCount">10</span>/10 שמירות פרטיות
+                        </div>
+                    </div>
+                    <div class="publish-button-wrapper">
+                        <button type="button" class="btn-primary btn-publish" id="publishBtn">
+                            <span class="btn-icon">🌍</span>
+                            <span class="btn-text">שלח לאישור</span>
+                        </button>
+                        <a href="#" id="manageDraftsLink" class="btn-link" style="display: none;">נהל טיוטות</a>
+                    </div>
                 </div>
-                <div class="draft-counter" id="draftCounter">
-                    נותרו <span id="draftCount">10</span>/10 שמירות פרטיות
-                </div>
-                <a href="#" id="manageDraftsLink" class="btn-link" style="display: none; margin-top: 8px; text-align: center; display: none;">נהל את הטיוטות שלך ופרסם אותן</a>
             </div>
 
             <!-- אזור סטטוס -->
